@@ -13,18 +13,20 @@ const cookieSecret =
       ? createHmac("sha256", databaseUrl).update("neon-auth-cookie-secret-v1").digest("base64url")
       : undefined
 
-if (!baseUrl) {
-  throw new Error("Neon Auth requires NEON_AUTH_BASE_URL.")
-}
+const client = baseUrl && cookieSecret && databaseUrl
+  ? createNeonAuth({
+      baseUrl,
+      cookies: {
+        secret: cookieSecret,
+        ...(process.env.NODE_ENV === "development" ? { sameSite: "none" as const } : {}),
+      },
+    })
+  : null
 
-if (!cookieSecret) {
-  throw new Error("Neon Auth requires a valid NEON_AUTH_COOKIE_SECRET or DATABASE_URL.")
-}
-
-export const auth = createNeonAuth({
-  baseUrl,
-  cookies: {
-    secret: cookieSecret,
-    ...(process.env.NODE_ENV === "development" ? { sameSite: "none" as const } : {}),
+export const auth = {
+  async getSession() {
+    return client ? client.getSession() : { data: null, error: null }
   },
-})
+}
+
+export const authHandlers = client?.handler()

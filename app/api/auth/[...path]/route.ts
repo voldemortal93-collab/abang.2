@@ -1,8 +1,7 @@
-import { auth } from "@/lib/auth/server"
+import { authHandlers } from "@/lib/auth/server"
 
-const handlers = auth.handler()
-
-type RouteContext = Parameters<typeof handlers.POST>[1]
+type Handler = NonNullable<typeof authHandlers>["POST"]
+type RouteContext = Parameters<Handler>[1]
 
 // The v0 preview is served from a proxy origin that Neon Auth does not trust,
 // so in development present the trusted local origin upstream instead.
@@ -23,13 +22,17 @@ async function withTrustedDevOrigin(request: Request) {
   })
 }
 
-function wrap(handler: typeof handlers.POST) {
-  return async (request: Request, context: RouteContext) =>
-    handler((await withTrustedDevOrigin(request)) as Parameters<typeof handler>[0], context)
+function wrap(handler: Handler | undefined) {
+  return async (request: Request, context: RouteContext) => {
+    if (!handler) {
+      return Response.json({ message: "Sign-in is unavailable until Neon Auth is configured." }, { status: 503, headers: { "Cache-Control": "no-store" } })
+    }
+    return handler((await withTrustedDevOrigin(request)) as Parameters<Handler>[0], context)
+  }
 }
 
-export const GET = wrap(handlers.GET)
-export const POST = wrap(handlers.POST)
-export const PUT = wrap(handlers.PUT)
-export const DELETE = wrap(handlers.DELETE)
-export const PATCH = wrap(handlers.PATCH)
+export const GET = wrap(authHandlers?.GET)
+export const POST = wrap(authHandlers?.POST)
+export const PUT = wrap(authHandlers?.PUT)
+export const DELETE = wrap(authHandlers?.DELETE)
+export const PATCH = wrap(authHandlers?.PATCH)
